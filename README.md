@@ -242,6 +242,8 @@ After updating the source, run `node scripts/prepare-runtime.mjs` to prepare the
 
 ## DeepSeek Harness
 
+With dsh-pet 0.4.9, a completed Harness conversation briefly takes display priority over an ongoing task. Native session terminal states clear after five seconds; requests for confirmation and errors keep higher priority.
+
 Choose **Companion app → DeepSeek Harness (native plugin)** in the control center or tray menu to select an installed Harness and its profile, then install the dragon girl's 23 clips into its native dsh-pet. For Harness Desktop, open it once to initialize the profile, then fully quit it before installation. Reopen that profile afterward.
 
 Harness 0.2.2-rc.5 and 0.2.2-rc.1 need Node.js 24.9 or newer. The installer checks the selected Harness CLI's runtime separately. Harness 0.2.1-rc.2 and 0.2.1-rc.5 also remain supported.

@@ -22,6 +22,8 @@ Keep the checkout in a permanent folder, such as `%LOCALAPPDATA%\codex-pet`. A l
 
 With dsh-pet 0.4.9, peak/off-peak balance rows use the upstream left-aligned layout and a wider bubble on small pets. Other bubbles keep their existing layout. Updates reject partial patches and retain the selected profile's balance provider.
 
+With dsh-pet 0.4.9, completed conversations briefly take display priority over ongoing tasks. Native session success and error entries clear after five seconds; requests for confirmation and errors retain higher priority than success. The QQ state slot keeps its own expiry and cleanup. An external `work-status` API slot still requires an explicit `DELETE` to clear it.
+
 For Harness Desktop, launch it once, then fully quit it. Use `-Profile desktop` with its bundled CLI, for example `-DshCommand '<app-folder>/resources/runtime/cli/bin/dsh.cmd'`. The npm CLI cannot manage the reserved desktop profile. The installer checks this before building or adding packages. The desktop carrier itself has not been tested in this project.
 
 Restart the selected profile. Dragon Girl appears in the web overlay and desktop pet window; `/pet` lists her as `codex-white-dragon`. Use the original pet's display setting if you want only one character. The installation keeps the whale maid and its saved settings.
@@ -65,6 +67,8 @@ powershell -File scripts/install-harness.ps1 -Profile web
 项目需放在并保留于固定目录，例如 `%LOCALAPPDATA%\codex-pet`。本地安装链接的是其中的 `data/harness-plugin`；移动或删除项目目录会断开插件。
 
 dsh-pet 0.4.9 的峰/谷余额行沿用上游修复，单独左对齐，小尺寸宠物的气泡使用更宽的可用区域。其他气泡保持原有布局。更新时拒绝未完整应用的补丁，余额仍来自所选 profile 的原生服务商。
+
+dsh-pet 0.4.9 中，完成会话短暂优先于进行中的任务显示，原生会话的完成和错误条目五秒后清理；待确认和错误的显示优先级仍高于完成。QQ 状态槽保留自身的过期与清理机制；外部 `work-status` API 槽仍须显式 `DELETE` 清空。
 
 Harness 桌面版需要先启动一次、再完全退出，用 `-Profile desktop -DshCommand '<安装目录>/resources/runtime/cli/bin/dsh.cmd'` 指定桌面版自带命令。npm 安装的普通 dsh 不能管理 desktop profile；脚本会在构建和安装前检查。当前项目尚未实测 Harness 桌面应用载体。
 

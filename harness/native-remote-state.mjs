@@ -1,6 +1,6 @@
 import {lstatSync, fstatSync, openSync, closeSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync, existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {basename, dirname, isAbsolute, join, relative, sep} from 'node:path';
 
 // 0.4.0 的 lookup 已不持有 ctx/workStatus；挂在真正的宿主装配根，避免解析通过但运行时未定义。
@@ -9,6 +9,48 @@ const MARKER = '/* codex-pet-native-remote-state-v1 */';
 const END = '/* /codex-pet-native-remote-state-v1 */';
 const inside = (root, file) => {const path = relative(root, file); return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);};
 const same = (left, right) => process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+
+// 择取 2e458272：原生完成态短暂提示后交还进行中的会话，不改变独立 Codex/WorkBuddy 的聚合策略。
+const WORK_PRIORITY_049 = `const WORK_STATUS_PRIORITY = {
+\twaiting: 60,
+\terror: 50,
+\tworking: 40,
+\tthinking: 30,
+\tresult: 25,
+\tsuccess: 20
+};`;
+const WORK_PRIORITY_FIXED_049 = `const WORK_STATUS_PRIORITY = {
+\twaiting: 60,
+\terror: 50,
+\tsuccess: 45,
+\tworking: 40,
+\tthinking: 30,
+\tresult: 25
+};`;
+const SESSION_NOTIFY_049 = 'function createSessionNotify(deps) {';
+const SESSION_NOTIFY_SHA_049 = '1ce45e925976d850ff89c22d9ba11dfeb5492d3142df1c94a05bab3ac770058d';
+const SESSION_NOTIFY_FIXED_SHA_049 = 'f63f967a53bcd6e8f78f69bad92a7da44c1d9f1ff49a0b96c527524936da0229';
+
+function patchWorkStatus049(source) {
+  const fail = () => { throw Error('harness-work-status-049-anchor-mismatch'); };
+  const count = text => source.split(text).length - 1;
+  if (count('const WORK_STATUS_PRIORITY = {') !== 1 || count(SESSION_NOTIFY_049) !== 1 || count('const TERMINAL_KEEP_MS = ') !== 1) fail();
+  const original = count(WORK_PRIORITY_049), patched = count(WORK_PRIORITY_FIXED_049);
+  if (original + patched !== 1) fail();
+  const start = source.indexOf(SESSION_NOTIFY_049), end = source.indexOf('\n}', start);
+  if (end < 0) fail();
+  const sessionNotify = source.slice(start, end + 2);
+  const digest = createHash('sha256').update(sessionNotify).digest('hex');
+  const originalSession = digest === SESSION_NOTIFY_SHA_049, patchedSession = digest === SESSION_NOTIFY_FIXED_SHA_049;
+  // 两项必须一起升级：只提升优先级会让旧 60 秒完成态持续盖住长任务；半补丁和未知闭包均停止。
+  if ((!originalSession && !patchedSession) || (original === 1) !== originalSession || (patched === 1) !== patchedSession) fail();
+  if (patchedSession) return source;
+  const fixedSession = sessionNotify
+    .replace('约 60s 后清掉该会话条目', '约 5s 后清掉该会话条目')
+    .replace('const TERMINAL_KEEP_MS = 60 * 1e3;', 'const TERMINAL_KEEP_MS = 5 * 1e3;');
+  if (createHash('sha256').update(fixedSession).digest('hex') !== SESSION_NOTIFY_FIXED_SHA_049) fail();
+  return source.replace(WORK_PRIORITY_049, () => WORK_PRIORITY_FIXED_049).replace(sessionNotify, () => fixedSession);
+}
 
 // 此函数同时嵌入固定版本宿主：只接受状态元数据，不接受正文、会话标识或外部任务文案。
 function normalizeRemoteQQView(value, now = Date.now()) {
@@ -53,6 +95,7 @@ function remoteStateBlock() {
 
 export function patchHarnessRemoteState(input, {version} = {}) {
   let source = input.replaceAll('\r\n', '\n');
+  if (version === '0.4.9') source = patchWorkStatus049(source);
   // 0.4.1工作气泡会跳转所属会话；QQ状态槽并非原生会话，不能生成虚假的跳转目标。
   const focusBefore = 'const sessionId = snap.sessionId === null || snap.sessionId === EXTERNAL_WORK_SESSION ? null : snap.sessionId;';
   const focusAfter = 'const sessionId = snap.sessionId === null || snap.sessionId === EXTERNAL_WORK_SESSION || snap.sessionId === "codex-pet-qq" ? null : snap.sessionId;';
