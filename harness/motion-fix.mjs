@@ -8,6 +8,7 @@ import { patchNativeAvatar041 } from './avatar-fix.mjs';
 import {patchDrag041,patchAlpha041,patchTurn041} from './main-fixes-041.mjs';
 import {patchModularCanvas047,patchModularMenu047,patchModularTooltip047,patchModularClient048,patchModularHelper048,validateModularOwnedElectron048} from './modular-runtime-fix.mjs';
 import {patchModularClient049,patchModularHelper049,validateModularOwnedElectron049} from './modular-runtime-fix.mjs';
+import {patchHarnessReveal049} from './reveal-fix-049.mjs';
 
 const staysWithin = (root, file) => { const rel = relative(root, file); return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep); };
 
@@ -275,7 +276,7 @@ function patchNativeHost(input, version) {
   return source;
 }
 
-export function prepareHarnessDependency({ profileDir }) {
+export function prepareHarnessDependency({ profileDir, locale }) {
   if (!isAbsolute(profileDir)) throw new Error('absolute-harness-profile-required');
   // 显式从官方profile目录解析，不能落到外部linked bundle祖先的Codex依赖。
   const require = createRequire(join(profileDir, 'package.json'));
@@ -293,7 +294,7 @@ export function prepareHarnessDependency({ profileDir }) {
   const transforms = [
     ['lib/client.js', source => {
       let native = source;
-      if (is049) native = patchModularClient049(source);
+      if (is049) native = patchModularClient049(source, {locale});
       else if (is048) native = patchModularClient048(source);
       else if (['0.4.5', '0.4.6', '0.4.7'].includes(version)) native = validateModularAlphaLayout045(source);
       else if (version === '0.4.3') native = patchModularAlphaLayout043(validateModularClient043(source));
@@ -335,7 +336,7 @@ export function prepareHarnessDependency({ profileDir }) {
   const helperFiles=Object.fromEntries(helperEntries.map(item=>[item.name.slice(helperPrefix.length),hasVoiceConfig?item.native:item.after]));
   if(hasVoiceConfig && voiceModes.size!==1)throw Error('harness-native-voice-047-anchor-mismatch');
   if(nativeDesktop){
-    const prepared = is049 ? patchModularHelper049(helperFiles) : patchModularHelper048(helperFiles);
+    const prepared = is049 ? patchModularHelper049(helperFiles, {locale}) : patchModularHelper048(helperFiles);
     for (const item of helperEntries) {
       let source = prepared[item.name.slice(helperPrefix.length)];
       if (voiceFiles047[item.name]) source = planVoice047(source, voiceFiles047[item.name], new Set()).patched;
@@ -351,6 +352,14 @@ export function prepareHarnessDependency({ profileDir }) {
     client.after = patchModularMenu047(client.after);
   }else if(meta.version==='0.4.6')validateModularHelper046(helperFiles);
   else if(['0.4.3','0.4.5'].includes(meta.version))validateModularHelper043(helperFiles);
+  if (is049) {
+    const host = planned.find(item => item.name === 'lib/index.js');
+    const client = planned.find(item => item.name === 'lib/client.js');
+    // 只有所选原生 profile 接入；真实 HTTP 认证与客户端回退必须作为完整两文件组核验。
+    const reveal = patchHarnessReveal049({host:host.after, client:client.after});
+    host.after = reveal.host;
+    client.after = reveal.client;
+  }
   // 全部锚点文件都通过才落盘；临时文件rename断开pnpm硬链接，不写共享store的inode。
   const changed = [];
   for (const item of planned) {

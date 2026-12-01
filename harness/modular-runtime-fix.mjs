@@ -1,4 +1,6 @@
 import {createHash} from 'node:crypto';
+import {patchChatClient049, patchChatHelper049} from './chat-layout-fix.mjs';
+import {normalizeThrowFrameHelper049,patchThrowFrameClient049,patchThrowFrameHelper049} from './throw-frame-fix-049.mjs';
 
 const count = (source, text) => source.split(text).length - 1;
 function requireOnce(source, text) {
@@ -693,7 +695,8 @@ function normalizeBalanceTier049(files, changes) {
 }
 
 export function validateModularHelper049(files) {
-  const verification = normalizeBalanceTier049(files, BALANCE_TIER_DESKTOP_049);
+  // 新物理组完整还原后再核对旧摘要；输出继续保留当前输入中的已知修复。
+  const verification = normalizeBalanceTier049(normalizeThrowFrameHelper049(files), BALANCE_TIER_DESKTOP_049);
   // 独立版脚下状态条只增加 DOM 槽标记，核验时还原这一行；输出仍保留调用方的装饰器。
   const bubble = verification['sprite/bubble.js']?.replace('\n    this.bubble.dataset.slot=slot;', '');
   const native = { ...verification, 'sprite/bubble.js': bubble };
@@ -703,9 +706,9 @@ export function validateModularHelper049(files) {
   return files;
 }
 
-export function patchModularHelper049(files) {
+export function patchModularHelper049(files, options) {
   validateModularHelper049(files);
-  return applyDesktopChanges(applyDesktopChanges(files, DESKTOP_CHANGES_049), BALANCE_TIER_DESKTOP_049);
+  return patchThrowFrameHelper049(patchChatHelper049(applyDesktopChanges(applyDesktopChanges(files, DESKTOP_CHANGES_049), BALANCE_TIER_DESKTOP_049), options));
 }
 
 export function validateModularOwnedElectron049(input) {
@@ -808,7 +811,7 @@ const CLIENT_SCOPES_049 = [
 const WEB_BALANCE_SLOT = 'if (input.balanceOn && input.balanceAvailable && (input.balanceEnabled || input.balanceManual)) return "balance";';
 const OWN_BALANCE_SLOT = 'if (!input.balanceEnabled && input.balanceOn && input.balanceAvailable && input.balanceManual) return "balance";';
 
-export function patchModularClient049(input) {
+export function patchModularClient049(input, options) {
   const source = validateModularClient043(input).replaceAll('\r\n', '\n');
   let native = normalizeBalanceTier049({ 'lib/client.js': source }, BALANCE_TIER_WEB_049)['lib/client.js'];
   const modes = new Set();
@@ -824,5 +827,5 @@ export function patchModularClient049(input) {
   for (const [start, end, digest] of CLIENT_SCOPES_049) validateSourceScope049(verification, start, end, digest);
   requireOnce(native, 'function shouldRemind(whenFocused, pageActive) {\n\treturn whenFocused || !pageActive;\n}');
   const patched = modes.has(true) ? source : CLIENT_CHANGES_049.slice(2).reduce((current, [before, after]) => current.replace(before, () => after), fixed);
-  return applyDesktopChanges({ 'lib/client.js': patched }, BALANCE_TIER_WEB_049)['lib/client.js'];
+  return patchThrowFrameClient049(patchChatClient049(applyDesktopChanges({ 'lib/client.js': patched }, BALANCE_TIER_WEB_049)['lib/client.js'], options));
 }

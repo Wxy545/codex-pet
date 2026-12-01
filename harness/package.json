@@ -1,6 +1,6 @@
 {
   "name": "codex-pet-harness",
-  "version": "0.13.14",
+  "version": "0.13.15",
   "type": "module",
   "main": "index.mjs",
   "description": "The White Dragon Girl pet pack for DeepSeek Harness, powered by dsh-pet",
@@ -16,6 +16,9 @@
     "pack.mjs",
     "motion-fix.mjs",
     "modular-runtime-fix.mjs",
+    "chat-layout-fix.mjs",
+    "throw-frame-fix-049.mjs",
+    "reveal-fix-049.mjs",
     "physics-defaults-fix.mjs",
     "avatar-fix.mjs",
     "main-fixes-041.mjs",

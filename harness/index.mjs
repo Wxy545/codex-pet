@@ -16,7 +16,7 @@ export function refreshHarnessClientModules(ctx) {
 export function apply(ctx, config = {}) {
   const locale = detectPackLocale(config.locale);
   const sourceRoot = dirname(fileURLToPath(import.meta.url));
-  const motion = prepareHarnessDependency({ profileDir: ctx.profileContext.dir });
+  const motion = prepareHarnessDependency({ profileDir: ctx.profileContext.dir, locale });
   const balance = prepareHarnessBalance({ profileDir: ctx.profileContext.dir, sourceRoot, locale,withTasks:true });
   const remote = prepareHarnessRemoteState({ profileDir: ctx.profileContext.dir });
   installHarnessRemoteState(ctx,{sourceRoot,locale});

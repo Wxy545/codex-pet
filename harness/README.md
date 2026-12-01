@@ -24,6 +24,10 @@ With dsh-pet 0.4.9, peak/off-peak balance rows use the upstream left-aligned lay
 
 With dsh-pet 0.4.9, completed conversations briefly take display priority over ongoing tasks. Native session success and error entries clear after five seconds; requests for confirmation and errors retain higher priority than success. The QQ state slot keeps its own expiry and cleanup. An external `work-status` API slot still requires an explicit `DELETE` to clear it.
 
+Completion waits 1.5 seconds and checks the native tool ledger, running jobs, and subagents. A persistent schedule alone does not block completion. Native chat retains oversized drafts and blocks sends above 2,000 trimmed UTF-16 units, with Chinese and English hints. Long input scrolls, and the popup updates its position when its window or workspace changes. Updating the bundle and preparing the selected profile applies these fixes without starting an account task.
+
+Notification clicks keep the original session navigation. In a native Electron host, desktop activation uses the host's authenticated HTTP entry; an unavailable auth service or failed activation falls back to the existing protocol link. The standalone Codex and WorkBuddy notification paths are separate. High-speed throws also preserve collisions across substeps so the existing landing squash plays after a bounce.
+
 For Harness Desktop, launch it once, then fully quit it. Use `-Profile desktop` with its bundled CLI, for example `-DshCommand '<app-folder>/resources/runtime/cli/bin/dsh.cmd'`. The npm CLI cannot manage the reserved desktop profile. The installer checks this before building or adding packages. The desktop carrier itself has not been tested in this project.
 
 Restart the selected profile. Dragon Girl appears in the web overlay and desktop pet window; `/pet` lists her as `codex-white-dragon`. Use the original pet's display setting if you want only one character. The installation keeps the whale maid and its saved settings.
@@ -69,6 +73,10 @@ powershell -File scripts/install-harness.ps1 -Profile web
 dsh-pet 0.4.9 的峰/谷余额行沿用上游修复，单独左对齐，小尺寸宠物的气泡使用更宽的可用区域。其他气泡保持原有布局。更新时拒绝未完整应用的补丁，余额仍来自所选 profile 的原生服务商。
 
 dsh-pet 0.4.9 中，完成会话短暂优先于进行中的任务显示，原生会话的完成和错误条目五秒后清理；待确认和错误的显示优先级仍高于完成。QQ 状态槽保留自身的过期与清理机制；外部 `work-status` API 槽仍须显式 `DELETE` 清空。
+
+完成态等待 1.5 秒后核对原生工具账本、后台作业和子代理；长期定时计划本身不阻止完成。原生聊天保留超限草稿，去除首尾空白后超过 2000 个 UTF-16 单元时拒绝发送，提供中英提示。长输入可滚动，弹窗随窗口与工作区变化重新定位。更新 bundle 并准备所选 profile 即可应用，不需要启动账号任务。
+
+通知点击沿用原来的会话跳转。原生 Electron 宿主通过其已认证 HTTP 入口请求唤起桌面；缺少认证服务或唤起失败时回退原协议链接。独立 Codex、WorkBuddy 的通知另走各自路径。高速抛掷还会保留各子步的碰撞信息，触底后弹离也能触发既有落地 Q 弹。
 
 Harness 桌面版需要先启动一次、再完全退出，用 `-Profile desktop -DshCommand '<安装目录>/resources/runtime/cli/bin/dsh.cmd'` 指定桌面版自带命令。npm 安装的普通 dsh 不能管理 desktop profile；脚本会在构建和安装前检查。当前项目尚未实测 Harness 桌面应用载体。
 

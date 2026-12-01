@@ -23,6 +23,12 @@
 
 2026-11-29 从上游 [2e458272](https://github.com/PC2005-cloud/dsh-pet/commit/2e458272a84bdf4d02c095649cf9fb2854f6db2a) 移植 Harness 0.4.9 的工作状态优先级与终态清理修复，代码沿用原 MIT 与版权署名；未引入后续托盘开机自启或新增素材。
 
+2026-11-30 在固定 0.4.9 上择取 [83e2caea](https://github.com/PC2005-cloud/dsh-pet/commit/83e2caea923b96d821ceef212ed9296a6745832d) 与 [750ce23f](https://github.com/PC2005-cloud/dsh-pet/commit/750ce23fdd64f2a47557f6c4675f88492b479b72) 的原生活动完成检查，以及 [c6ca3e3a](https://github.com/PC2005-cloud/dsh-pet/commit/c6ca3e3aa3569107ded454cf17f8d3264d938df5) 的聊天滚动、草稿长度和定位修复。代码保留上游 MIT 与版权署名；本轮未新增或复制角色素材，也未变更依赖许可证。
+
+2026-12-01 从 [857bb688](https://github.com/PC2005-cloud/dsh-pet/commit/857bb688a87336db288793fd2381e8e3cb9cbb35) 择取整帧抛掷碰撞归约及既有落地挤压修复，沿用上游 MIT 与版权署名。未引入新随机撞击动画、开关或随其新增的 GIF、WebM；本项目角色素材清单和各自许可保持原样。
+
+同日从 [c493e76f](https://github.com/PC2005-cloud/dsh-pet/commit/c493e76febcfe2fa2e49b8bdd12c821308341166) 与 [e314a33e](https://github.com/PC2005-cloud/dsh-pet/commit/e314a33e09d1ccab5ae9a0186c4919b5e1c686eb) 适配 Harness 原生通知的桌面唤起，保留原 MIT 与版权署名。本项目另在真实请求入口使用 Harness 公开认证接口，未向独立宿主增加裸唤起路由。
+
 上游 MIT 许可全文如下，版权归属保持原样：
 
 ```text

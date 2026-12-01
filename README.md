@@ -244,6 +244,10 @@ After updating the source, run `node scripts/prepare-runtime.mjs` to prepare the
 
 With dsh-pet 0.4.9, a completed Harness conversation briefly takes display priority over an ongoing task. Native session terminal states clear after five seconds; requests for confirmation and errors keep higher priority.
 
+Harness checks the native tool ledger and running jobs or subagents before showing completion. Persistent schedules do not count as running work. Native chat keeps drafts over its 2,000 UTF-16-unit limit and asks you to shorten them; long input scrolls, and the popup follows window and workspace changes. Codex's separate chat window keeps its own limits.
+
+Fast throws retain collisions from every substep, so landing squash still plays when the pet bounces away from the floor within one frame. Your physics settings and character animations are kept.
+
 Choose **Companion app → DeepSeek Harness (native plugin)** in the control center or tray menu to select an installed Harness and its profile, then install the dragon girl's 23 clips into its native dsh-pet. For Harness Desktop, open it once to initialize the profile, then fully quit it before installation. Reopen that profile afterward.
 
 Harness 0.2.2-rc.5 and 0.2.2-rc.1 need Node.js 24.9 or newer. The installer checks the selected Harness CLI's runtime separately. Harness 0.2.1-rc.2 and 0.2.1-rc.5 also remain supported.

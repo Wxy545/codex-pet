@@ -41,13 +41,126 @@ export function installHarnessTasks(ctx,{locale='en'}={}){
 }
 
 const MARK='/* codex-pet-native-tasks-v1 */',END='/* /codex-pet-native-tasks-v1 */';
-export function patchNativeTaskHost(input){
- let source=input.replaceAll('\r\n','\n');const anchor='function registerSessionWatch(deps) {',block=MARK+'\nconst codexPetNativeTasks = deps.ctx.get?.("codexPetHarnessTasks");\n'+END+'\n';
+const COMPLETION_MARK_049='/* codex-pet-completion-settle-049 */',COMPLETION_END_049='/* /codex-pet-completion-settle-049 */';
+const WATCH_049='function registerSessionWatch(deps) {',WATCH_SHA_049='dbc4afe3c82fbd77cd89dd970d28714fe3bd0998d58fb4c161dc5adf5764b579';
+const TASK_DECLARATION=MARK+'\nconst codexPetNativeTasks = deps.ctx.get?.("codexPetHarnessTasks");\n'+END+'\n';
+const BLOCKING_ACTIVITY_049=`function hasBlockingActivity(activity) {
+\tif (!Array.isArray(activity)) return false;
+\tfor (const item of activity) {
+\t\tconst kind = item?.kind;
+\t\tif (kind === "job" || kind === "subagent" || kind === "schedule") return true;
+\t}
+\treturn false;
+}`;
+const BLOCKING_ACTIVITY_FIXED_049=BLOCKING_ACTIVITY_049.replace(' || kind === "schedule"','');
+
+// 750ce23f：原生 schedule 条目是长期绑定，不代表本轮在跑；只读已有的会话活动接口。
+function codexPetHasRunningWork049(ctx,sessionId){
+ const waterfall=ctx.waterfall;
+ if(typeof waterfall!=='function')return Promise.resolve(false);
+ return Promise.resolve().then(()=>waterfall.call(ctx,'workspace/session-activity',{sessionId},()=>Promise.resolve([]))).then(hasBlockingActivity,()=>false);
+}
+
+// 83e2caea：等待后才确认完成；票据按对象身份核对，forget 后重建同会话也不会复用旧代际。
+function codexPetCreateCompletionSettle049(deps){
+ const records=new Map(),delay=deps.delayMs??1500;let disposed=false;
+ const invalidate=sessionId=>{const record=records.get(sessionId);if(!record)return;records.delete(sessionId);if(record.timer!==null)clearTimeout(record.timer);};
+ const schedule=(sessionId,commit)=>{
+  if(disposed)return;
+  invalidate(sessionId);
+  const record={timer:null};records.set(sessionId,record);
+  record.timer=setTimeout(()=>{
+   record.timer=null;
+   void(async()=>{
+    let busy=false;try{busy=await deps.hasRunningWork(sessionId);}catch{/* 活动接口不可用时沿用原通知的放行策略。 */}
+    if(disposed||records.get(sessionId)!==record)return;
+    records.delete(sessionId);
+    if(!busy)commit();
+   })();
+  },delay);
+ };
+ const dispose=()=>{disposed=true;for(const record of records.values())if(record.timer!==null)clearTimeout(record.timer);records.clear();};
+ return{schedule,invalidate,forget:invalidate,dispose};
+}
+
+function completionBlock049(){return (COMPLETION_MARK_049+'\n'+codexPetHasRunningWork049.toString()+'\n'+codexPetCreateCompletionSettle049.toString()+'\n'+COMPLETION_END_049+'\n').replaceAll('\r\n','\n');}
+const WATCH_CONTEXT_049='\tconst { ctx, cancelTerminalCleanup, lastTodoText, lastReplyText, notifyActivityTimers, publishWorkStatus, pushNotifyFrame, scheduleCompletionNotify, scheduleTerminalCleanup, terminalTimers, toolsInFlight, turnFlags, workStatus } = deps;';
+const CLEAR_SESSION_049=`\t\t\t\t\tturnFlags.delete(sessionId);
+\t\t\t\t\tcancelTerminalCleanup(sessionId);
+\t\t\t\t\tlastTodoText.delete(sessionId);
+\t\t\t\t\ttoolsInFlight.delete(sessionId);
+\t\t\t\t\tworkStatus.clear(sessionId);
+\t\t\t\t\tpublishWorkStatus();`;
+const COMPLETION_WATCH_EDITS_049=[
+ [WATCH_049,WATCH_049+'\n'+TASK_DECLARATION],
+ [WATCH_CONTEXT_049,WATCH_CONTEXT_049+`
+\tconst codexPetCompletion049=codexPetCreateCompletionSettle049({hasRunningWork:sessionId=>(toolsInFlight.get(sessionId)?.size??0)>0?Promise.resolve(true):codexPetHasRunningWork049(ctx,sessionId)});
+\tconst codexPetClearFinishedSession049=sessionId=>{
+\t\tturnFlags.delete(sessionId);codexPetCompletion049.forget(sessionId);cancelTerminalCleanup(sessionId);
+\t\tlastTodoText.delete(sessionId);toolsInFlight.delete(sessionId);workStatus.clear(sessionId);publishWorkStatus();
+\t};`],
+ ['\t\t\tconst sessionId = String(session?.header?.id ?? session?.id ?? "unknown");','\t\t\tconst sessionId = String(session?.header?.id ?? session?.id ?? "unknown");\n\t\t\tcodexPetCompletion049.invalidate(sessionId);'],
+ [CLEAR_SESSION_049,'\t\t\t\t\tcodexPetNativeTasks?.transition(session,event,null);\n\t\t\t\t\tcodexPetClearFinishedSession049(sessionId);'],
+ ['if (outcome?.keepWorking) next = "working";',`if (outcome?.keepWorking) next = "working";
+\t\t\tif(type==="turn/end"&&next==="success"){
+\t\t\t\tif((toolsInFlight.get(sessionId)?.size??0)>0)return;
+\t\t\t\tif(!shouldNotifySession(session)){
+\t\t\t\t\t// 子任务完成只记录自己的真实结果，清掉动画槽，不当作父任务庆祝。
+\t\t\t\t\tcodexPetNativeTasks?.transition(session,event,next);codexPetClearFinishedSession049(sessionId);return;
+\t\t\t\t}
+\t\t\t\tcodexPetCompletion049.schedule(sessionId,()=>{
+\t\t\t\t\tif(!workStatus.setState(sessionId,"success",seq))return;
+\t\t\t\t\tcodexPetNativeTasks?.transition(session,event,"success");
+\t\t\t\t\tpublishWorkStatus();scheduleTerminalCleanup(sessionId);
+\t\t\t\t});return;
+\t\t\t}
+\t\t\tcodexPetNativeTasks?.transition(session,event,next);`],
+ ['\t\treturn () => {\n\t\t\tdispose();\n\t\t\tfor (const t of terminalTimers.values()) clearTimeout(t);','\t\treturn () => {\n\t\t\tdispose();\n\t\t\tcodexPetCompletion049.dispose();\n\t\t\tfor (const t of terminalTimers.values()) clearTimeout(t);'],
+ ['\t\t\t\tif (isCompletionTurnEnd(event)) {\n\t\t\t\t\tscheduleCompletionNotify(sessionIdOf(session), event);','\t\t\t\tif (isCompletionTurnEnd(event)) {\n\t\t\t\t\tif((toolsInFlight.get(sessionIdOf(session))?.size??0)>0)return;\n\t\t\t\t\tscheduleCompletionNotify(sessionIdOf(session), event);'],
+];
+const LEGACY_WATCH_EDITS_049=[
+ [WATCH_049,WATCH_049+'\n'+TASK_DECLARATION],
+ ['if (outcome?.keepWorking) next = "working";','if (outcome?.keepWorking) next = "working";\n\t\t\tcodexPetNativeTasks?.transition(session,event,next);'],
+ ['if (!next) {\n\t\t\t\tif (type === "turn/end") {','if (!next) {\n\t\t\t\tif (type === "turn/end") {\n\t\t\t\t\tcodexPetNativeTasks?.transition(session,event,null);'],
+];
+
+function patchCompletionHost049(source){
+ const fail=()=>{throw Error('harness-completion-settle-049-anchor-mismatch');},count=(text,value)=>text.split(value).length-1;
+ if(count(source,WATCH_049)!==1||count(source,'function hasBlockingActivity(activity) {')!==1)fail();
+ const start=source.indexOf(WATCH_049),end=source.indexOf('\n}',start);if(end<0)fail();
+ const watcher=source.slice(start,end+2),block=completionBlock049();
+ const hasBlock=count(source,COMPLETION_MARK_049),hasEnd=count(source,COMPLETION_END_049);
+ if(hasBlock!==hasEnd||hasBlock>1)fail();
+ const fixed=hasBlock===1;
+ if(fixed&&count(source,block)!==1)fail();
+ if(!fixed&&(source.includes('codexPetCompletion049')||source.includes('codexPetHasRunningWork049')||source.includes('codexPetCreateCompletionSettle049')))fail();
+ const beforeActivity=count(source,BLOCKING_ACTIVITY_049),afterActivity=count(source,BLOCKING_ACTIVITY_FIXED_049);
+ if(beforeActivity+afterActivity!==1||fixed!==(afterActivity===1))fail();
+ let native=watcher;
+ const edits=fixed?COMPLETION_WATCH_EDITS_049:LEGACY_WATCH_EDITS_049,modes=new Set();
+ for(const[before,after]of [...edits].reverse()){
+  const afterCount=count(native,after),beforeCount=count(native.replaceAll(after,''),before);
+  if(afterCount+beforeCount!==1)fail();modes.add(afterCount===1);
+  if(afterCount===1)native=native.replace(after,()=>before);
+ }
+ if(modes.size!==1||fixed&&!modes.has(true)||createHash('sha256').update(native).digest('hex')!==WATCH_SHA_049)fail();
+ if(fixed)return source;
+ let replacement=native;
+ for(const[before,after]of COMPLETION_WATCH_EDITS_049){if(count(replacement,before)!==1)fail();replacement=replacement.replace(before,()=>after);}
+ return source.replace(watcher,()=>block+replacement).replace(BLOCKING_ACTIVITY_049,()=>BLOCKING_ACTIVITY_FIXED_049);
+}
+
+export function patchNativeTaskHost(input,{version}={}){
+ let source=input.replaceAll('\r\n','\n');const anchor=WATCH_049,block=TASK_DECLARATION;
+ if(version==='0.4.9'||version===undefined&&source.includes('codex-pet-completion-settle-049'))source=patchCompletionHost049(source);
+ else{
+ if(source.includes('codex-pet-completion-settle-049'))fail('harness-completion-settle-049-anchor-mismatch');
  if(!source.includes(MARK)){if(source.split(anchor).length!==2)fail('harness-native-tasks-anchor');source=source.replace(anchor,anchor+'\n'+block);}else if(source.split(block).length!==2)fail('harness-native-tasks-anchor');
  // 上游会在并行工具尚未结束时把终态改回 working，必须等它决策后再投影。
  if(source.split('let next = reduceWorkStatus(event, turnFlags.get(sessionId));').length!==2)fail('harness-native-tasks-anchor');
  const reduce='if (outcome?.keepWorking) next = "working";',reduced=reduce+'\n\t\t\tcodexPetNativeTasks?.transition(session,event,next);';if(source.includes(reduced)){}else if(source.split(reduce).length===2)source=source.replace(reduce,reduced);else fail('harness-native-tasks-anchor');
  const empty='if (!next) {\n\t\t\t\tif (type === "turn/end") {',emptyPatched='if (!next) {\n\t\t\t\tif (type === "turn/end") {\n\t\t\t\t\tcodexPetNativeTasks?.transition(session,event,null);';if(source.includes(emptyPatched)){}else if(source.split(empty).length===2)source=source.replace(empty,emptyPatched);else fail('harness-native-tasks-anchor');
+ }
  const route='function createPetRouter(deps) {\n\treturn async (url, rest, method, body, signal) => {';
  const routes=`\t\t/* codex-pet-native-tasks-routes-v1 */
 \t\tif(rest === "native-tasks" || rest.startsWith("native-tasks/")) {
@@ -61,5 +174,5 @@ export function patchNativeTaskHost(input){
 }
 
 export function prepareHarnessTasks({profileDir}){
- if(!isAbsolute(profileDir||'')||lstatSync(profileDir).isSymbolicLink())fail('native-task-profile');const profile=realpathSync(profileDir),require=createRequire(join(profile,'package.json')),pkg=realpathSync(dirname(require.resolve('dsh-pet/package.json')));if(!inside(profile,pkg))fail('native-task-outside-profile');const meta=JSON.parse(readFileSync(join(pkg,'package.json'),'utf8'));if(meta.name!=='dsh-pet'||!['0.4.0','0.4.1','0.4.3','0.4.5','0.4.6','0.4.7','0.4.8','0.4.9'].includes(meta.version))fail('harness-dsh-pet-0.4.0-or-0.4.1-or-0.4.3-or-0.4.5-or-0.4.6-or-0.4.7-or-0.4.8-or-0.4.9-required');const file=join(pkg,'lib/index.js'),stat=lstatSync(file),real=realpathSync(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>8*1024*1024||!inside(profile,real)||!inside(pkg,real))fail('native-task-file');const before=readFileSync(file,'utf8'),after=patchNativeTaskHost(before);if(before===after)return{status:'current',files:[]};if(readFileSync(file,'utf8')!==before||realpathSync(file)!==real)fail('harness-upstream-file-changed');const tmp=join(dirname(file),basename(file)+'.tasks-'+randomUUID());try{writeFileSync(tmp,after,{flag:'wx',mode:stat.mode});renameSync(tmp,file);}finally{if(existsSync(tmp))unlinkSync(tmp);}return{status:'updated',files:['lib/index.js']};
+ if(!isAbsolute(profileDir||'')||lstatSync(profileDir).isSymbolicLink())fail('native-task-profile');const profile=realpathSync(profileDir),require=createRequire(join(profile,'package.json')),pkg=realpathSync(dirname(require.resolve('dsh-pet/package.json')));if(!inside(profile,pkg))fail('native-task-outside-profile');const meta=JSON.parse(readFileSync(join(pkg,'package.json'),'utf8'));if(meta.name!=='dsh-pet'||!['0.4.0','0.4.1','0.4.3','0.4.5','0.4.6','0.4.7','0.4.8','0.4.9'].includes(meta.version))fail('harness-dsh-pet-0.4.0-or-0.4.1-or-0.4.3-or-0.4.5-or-0.4.6-or-0.4.7-or-0.4.8-or-0.4.9-required');const file=join(pkg,'lib/index.js'),stat=lstatSync(file),real=realpathSync(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>8*1024*1024||!inside(profile,real)||!inside(pkg,real))fail('native-task-file');const before=readFileSync(file,'utf8'),after=patchNativeTaskHost(before,{version:meta.version});if(before===after)return{status:'current',files:[]};if(readFileSync(file,'utf8')!==before||realpathSync(file)!==real)fail('harness-upstream-file-changed');const tmp=join(dirname(file),basename(file)+'.tasks-'+randomUUID());try{writeFileSync(tmp,after,{flag:'wx',mode:stat.mode});renameSync(tmp,file);}finally{if(existsSync(tmp))unlinkSync(tmp);}return{status:'updated',files:['lib/index.js']};
 }
